@@ -3358,6 +3358,7 @@ get_gzfile(VALUE obj)
     if (!ZSTREAM_IS_READY(&gz->z)) {
 	rb_raise(cGzError, "closed gzip stream");
     }
+    zstream_check_not_in_progress(&gz->z);
     return gz;
 }
 
@@ -3705,6 +3706,7 @@ rb_gzfile_close(VALUE obj)
     if (!ZSTREAM_IS_READY(&gz->z)) {
         return Qnil;
     }
+    zstream_check_not_in_progress(&gz->z);
     io = gz->io;
     gzfile_close(gz, 1);
     return io;
@@ -4251,6 +4253,7 @@ rb_gzreader_unused(VALUE obj)
 {
     struct gzfile *gz;
     TypedData_Get_Struct(obj, struct gzfile, &gzfile_data_type, gz);
+    zstream_check_not_in_progress(&gz->z);
     return gzfile_reader_get_unused(gz);
 }
 
