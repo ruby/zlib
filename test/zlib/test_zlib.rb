@@ -269,6 +269,23 @@ if defined? Zlib
       assert_equal(data, Zlib::Inflate.inflate(s))
     end
 
+    def test_params_after_interrupted_deflate
+      data = Random.new(0).bytes(100_000)
+      z = Zlib::Deflate.new(Zlib::NO_COMPRESSION)
+      assert_raise(RuntimeError) do
+        Thread.handle_interrupt(RuntimeError => :on_blocking) do
+          z.deflate(data) { Thread.current.raise(RuntimeError) }
+        end
+      end
+      total_in = z.total_in
+      assert_operator(total_in, :<, data.bytesize)
+      assert_equal(data.bytesize - total_in, z.avail_in)
+      GC.start
+      EnvUtil.suppress_warning { z.params(9, Zlib::HUFFMAN_ONLY) }
+      assert_equal(total_in, z.total_in)
+      assert_equal(data.byteslice(total_in..), z.flush_next_in)
+    end
+
     def test_params_with_buf_error_and_pending_output
       data = Random.new(0).bytes(1000)
       z = Zlib::Deflate.new(Zlib::DEFAULT_COMPRESSION, Zlib::MAX_WBITS, 1)
