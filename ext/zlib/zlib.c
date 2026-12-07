@@ -868,7 +868,8 @@ zstream_shift_buffer(struct zstream *z, rb_len_t len, VALUE dst)
             rb_str_modify(dst);
             memcpy(RSTRING_PTR(dst), bufptr, buflen);
         }
-        buflen = 0;
+        rb_str_modify(z->buf);
+        rb_str_set_len(z->buf, 0);
     } else {
         bufptr = RSTRING_PTR(z->buf);
         if (NIL_P(dst)) {
@@ -878,10 +879,11 @@ zstream_shift_buffer(struct zstream *z, rb_len_t len, VALUE dst)
             rb_str_modify(dst);
             memcpy(RSTRING_PTR(dst), bufptr, len);
         }
-        buflen -= len;
+        /* moving the rest down on every shift makes reading a large buffer
+         * line by line quadratic; this shares it instead, and the next write
+         * into the buffer makes it independent again */
+        rb_str_drop_bytes(z->buf, len);
     }
-    memmove(bufptr, bufptr + len, buflen);
-    rb_str_set_len(z->buf, buflen);
     z->stream.next_out = (Bytef*)RSTRING_END(z->buf);
     buflen = (rb_len_t)rb_str_capacity(z->buf) - ZSTREAM_BUF_FILLED(z);
     if (buflen > ZSTREAM_AVAIL_OUT_STEP_MAX) {
@@ -899,6 +901,7 @@ zstream_buffer_ungets(struct zstream *z, const Bytef *b, rb_ulen_t len)
     rb_len_t filled;
 
     zstream_expand_buffer_into(z, len);
+    rb_str_modify(z->buf);
 
     RSTRING_GETMEM(z->buf, bufptr, filled);
     memmove(bufptr + len, bufptr, filled);
