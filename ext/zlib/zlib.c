@@ -880,8 +880,8 @@ zstream_shift_buffer(struct zstream *z, rb_len_t len, VALUE dst)
             memcpy(RSTRING_PTR(dst), bufptr, len);
         }
         /* moving the rest down on every shift makes reading a large buffer
-         * line by line quadratic; this shares it instead, and the next write
-         * into the buffer makes it independent again */
+         * line by line quadratic.  This shares it instead, and the next
+         * write into the buffer makes it independent again. */
         rb_str_drop_bytes(z->buf, len);
     }
     z->stream.next_out = (Bytef*)RSTRING_END(z->buf);
