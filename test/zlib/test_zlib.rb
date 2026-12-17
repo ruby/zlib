@@ -395,6 +395,29 @@ if defined? Zlib
       assert_equal "foofoofoo", out
     end
 
+    def test_add_dictionary_converts_dictionary_once
+      dictionary = "foo"
+
+      deflate = Zlib::Deflate.new
+      deflate.set_dictionary dictionary
+      compressed = deflate.deflate "foofoofoo", Zlib::FINISH
+      deflate.close
+
+      conversions = 0
+      convertible = Object.new
+      convertible.define_singleton_method(:to_str) do
+        conversions += 1
+        dictionary
+      end
+
+      inflate = Zlib::Inflate.new
+      inflate.add_dictionary convertible
+      conversions = 0
+
+      assert_equal "foofoofoo", inflate.inflate(compressed)
+      assert_equal 0, conversions
+    end
+
     def test_add_dictionary_byte_at_a_time
       dict = "hello world"
       d = Zlib::Deflate.new
