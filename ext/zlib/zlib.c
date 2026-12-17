@@ -2310,7 +2310,11 @@ static VALUE
 rb_inflate_add_dictionary(VALUE obj, VALUE dictionary)
 {
     VALUE dictionaries = rb_ivar_get(obj, id_dictionaries);
-    VALUE checksum = do_checksum(1, &dictionary, adler32);
+    VALUE checksum;
+
+    StringValue(dictionary);
+    dictionary = rb_str_new_frozen(dictionary);
+    checksum = do_checksum(1, &dictionary, adler32);
 
     rb_hash_aset(dictionaries, checksum, dictionary);
 
