@@ -1507,6 +1507,14 @@ get_zstream(VALUE obj)
     return z;
 }
 
+static void
+zstream_check_not_ready(struct zstream *z)
+{
+    if (ZSTREAM_IS_READY(z)) {
+	rb_raise(cZError, "stream is already initialized");
+    }
+}
+
 
 /* ------------------------------------------------------------------------- */
 
@@ -1865,6 +1873,7 @@ rb_deflate_initialize(int argc, VALUE *argv, VALUE obj)
 
     rb_scan_args(argc, argv, "04", &level, &wbits, &memlevel, &strategy);
     TypedData_Get_Struct(obj, struct zstream, &zstream_data_type, z);
+    zstream_check_not_ready(z);
 
     err = deflateInit2(&z->stream, ARG_LEVEL(level), Z_DEFLATED,
 		       ARG_WBITS(wbits), ARG_MEMLEVEL(memlevel),
@@ -1892,6 +1901,7 @@ rb_deflate_init_copy(VALUE self, VALUE orig)
     z2 = get_zstream(orig);
 
     if (z1 == z2) return self;
+    zstream_check_not_ready(z1);
     zstream_check_not_in_progress(z2);
     err = deflateCopy(&z1->stream, &z2->stream);
     if (err != Z_OK) {
@@ -2233,6 +2243,7 @@ rb_inflate_initialize(int argc, VALUE *argv, VALUE obj)
 
     rb_scan_args(argc, argv, "01", &wbits);
     TypedData_Get_Struct(obj, struct zstream, &zstream_data_type, z);
+    zstream_check_not_ready(z);
 
     err = inflateInit2(&z->stream, ARG_WBITS(wbits));
     if (err != Z_OK) {
@@ -4028,6 +4039,7 @@ rb_gzwriter_initialize(int argc, VALUE *argv, VALUE obj)
 
     rb_scan_args(argc, argv, "12", &io, &level, &strategy);
     TypedData_Get_Struct(obj, struct gzfile, &gzfile_data_type, gz);
+    zstream_check_not_ready(&gz->z);
 
     /* this is undocumented feature of zlib */
     gz->level = ARG_LEVEL(level);
@@ -4291,6 +4303,7 @@ rb_gzreader_initialize(int argc, VALUE *argv, VALUE obj)
     int err;
 
     TypedData_Get_Struct(obj, struct gzfile, &gzfile_data_type, gz);
+    zstream_check_not_ready(&gz->z);
     rb_scan_args(argc, argv, "1:", &io, &opt);
 
     /* this is undocumented feature of zlib */
