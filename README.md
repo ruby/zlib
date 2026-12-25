@@ -1,67 +1,107 @@
 # Zlib
 
-This module provides access to the [zlib library](http://zlib.net). Zlib is designed to be a portable, free, general-purpose, legally unencumbered -- that is, not covered by any patents -- lossless data-compression library for use on virtually any computer hardware and operating system.
+The `zlib` gem provides `Zlib`, the Ruby interface to the [zlib compression library](https://zlib.net). It compresses and decompresses data in memory, and reads and writes gzip (`.gz`) files through an interface like `IO`.
 
-The zlib compression library provides in-memory compression and decompression functions, including integrity checks of the uncompressed data.
+It handles the zlib and gzip formats:
 
-The zlib compressed data format is described in RFC 1950, which is a wrapper around a deflate stream which is described in RFC 1951.
+| Format | Classes | Specification |
+|---|---|---|
+| zlib | `Zlib::Deflate`, `Zlib::Inflate` | [RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) |
+| gzip | `Zlib::GzipWriter`, `Zlib::GzipReader` | [RFC 1952](https://www.rfc-editor.org/rfc/rfc1952) |
 
-The library also supports reading and writing files in gzip (.gz) format with an interface similar to that of IO. The gzip format is described in RFC 1952 which is also a wrapper around a deflate stream.
-
-The zlib format was designed to be compact and fast for use in memory and on communications channels. The gzip format was designed for single-file compression on file systems, has a larger header than zlib to maintain directory information, and uses a different, slower check method than zlib.
-
-See your system's zlib.h for further information about zlib
+The zlib format has a smaller header and trailer than gzip, and suits data in memory or on a network connection. The gzip format suits files: its header stores a file name and modification time, and it uses a CRC-32 checksum where the zlib format uses Adler-32.
 
 ## Installation
 
-Add this line to your application's Gemfile:
+The `zlib` gem is a [default gem](https://docs.ruby-lang.org/en/master/standard_library_md.html): it ships with Ruby, so `require "zlib"` works without installing anything.
+
+To use a newer version than the one that ships with your Ruby, add it to your Gemfile:
 
 ```ruby
-gem 'zlib'
+gem "zlib"
 ```
 
-And then execute:
+Then run `bundle install`. To install it outside Bundler, run `gem install zlib`.
 
-    $ bundle
+### Requirements
 
-Or install it yourself as:
+To install a newer version with Bundler or `gem install`, you need:
 
-    $ gem install zlib
+- Ruby 2.7 or later.
+- The zlib library and its headers. Installing the gem compiles a C extension against them. On Debian and Ubuntu the package is `zlib1g-dev`; on other systems, install the zlib development package.
+
+If zlib is installed somewhere the compiler doesn't search, pass its location:
+
+```sh
+gem install zlib -- --with-zlib-dir=/opt/zlib
+```
 
 ## Usage
 
-Using the wrapper to compress strings with default parameters is quite simple:
+### Compress and decompress a string
 
 ```ruby
 require "zlib"
 
-data_to_compress = File.read("don_quixote.txt")
-
-puts "Input size: #{data_to_compress.size}"
-#=> Input size: 2347740
-
-data_compressed = Zlib::Deflate.deflate(data_to_compress)
-
-puts "Compressed size: #{data_compressed.size}"
-#=> Compressed size: 887238
-
-uncompressed_data = Zlib::Inflate.inflate(data_compressed)
-
-puts "Uncompressed data is: #{uncompressed_data}"
-#=> Uncompressed data is: The Project Gutenberg EBook of Don Quixote...
+data = "hello " * 1000
+compressed = Zlib::Deflate.deflate(data)
+compressed.bytesize                       #=> 41
+Zlib::Inflate.inflate(compressed) == data #=> true
 ```
+
+### Write and read a gzip file
+
+```ruby
+require "zlib"
+
+Zlib::GzipWriter.open("notes.txt.gz") do |gz|
+  gz.write("first line\n")
+  gz.write("second line\n")
+end
+
+Zlib::GzipReader.open("notes.txt.gz") do |gz|
+  gz.each_line { |line| puts line }
+end
+```
+
+Close a `Zlib::GzipWriter` when you finish writing. The block form above closes it for you. If a writer is never closed, its file is incomplete and gzip tools reject it.
+
+### Compress data in chunks
+
+```ruby
+require "zlib"
+
+deflate = Zlib::Deflate.new
+File.open("large.log.zlib", "wb") do |out|
+  File.open("large.log", "rb") do |file|
+    while (chunk = file.read(64 * 1024))
+      out << deflate.deflate(chunk)
+    end
+  end
+  out << deflate.finish
+end
+```
+
+This writes the zlib format, which `gunzip` does not read. Use `Zlib::GzipWriter` to write a `.gz` file.
+
+## Documentation
+
+The API documentation is at https://docs.ruby-lang.org/en/master/Zlib.html.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake compile test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+After checking out the repository, run `bin/setup` to install dependencies. Then run `rake compile test` to build the extension and run the tests. Run `bin/console` for an interactive prompt.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and tags, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update `RUBY_ZLIB_VERSION` in `ext/zlib/zlib.c`, commit it, and push a tag named `v` followed by the version, such as `v3.3.4`. A GitHub Actions workflow then publishes the gem to [rubygems.org](https://rubygems.org/gems/zlib) and creates a GitHub release.
 
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/ruby/zlib.
 
+## Security
+
+Report security issues privately to the Ruby security team, as described at https://www.ruby-lang.org/en/security/. Use GitHub issues for other bugs.
 
 ## License
 
-The gem is available as open source under the terms of the [2-Clause BSD License](https://opensource.org/licenses/BSD-2-Clause).
+The gem is available as open source under the terms of either the [Ruby License](https://github.com/ruby/zlib/blob/master/COPYING) or the [2-Clause BSD License](https://github.com/ruby/zlib/blob/master/BSDL).
