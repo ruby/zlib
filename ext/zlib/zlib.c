@@ -4592,7 +4592,10 @@ gzreader_charboundary(struct gzfile *gz, rb_len_t n)
 	    }
 	}
 	else if (MBCLEN_CHARFOUND_P(n_bytes)) {
-	    return l + MBCLEN_CHARFOUND_LEN(n_bytes);
+	    /* the character may end before n when invalid bytes follow it;
+	     * only extend n, as IO#gets does */
+	    l += MBCLEN_CHARFOUND_LEN(n_bytes);
+	    if (l > n) return l;
 	}
     }
     return n;

@@ -2023,6 +2023,18 @@ if defined? Zlib
       end
     end
 
+    def test_gets_limit_invalid_byte_at_limit
+      # An invalid byte at the limit is a character of its own, so the line
+      # must not stop before it (same as IO#gets(limit)).
+      content = "ab\x80cd\xC3\xA9\x80\n"
+      [[], ["\n"], [nil]].each do |rs|
+        r = Zlib::GzipReader.new(StringIO.new(Zlib.gzip(content)), external_encoding: Encoding::UTF_8)
+        assert_equal("ab\x80".b, r.gets(*rs, 3).b, rs.inspect)
+        assert_equal("cd\xC3\xA9".b, r.gets(*rs, 3).b, rs.inspect)
+        assert_equal("\x80\n".b, r.gets(*rs, 3).b, rs.inspect)
+      end
+    end
+
     def test_each_line_enumerator_arguments
       # each_line(sep, limit) without a block must keep its arguments
       s = Zlib.gzip("a,b,c\nd,e\n")
