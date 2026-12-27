@@ -3133,6 +3133,11 @@ gzfile_check_footer(struct gzfile *gz, VALUE outbuf)
 static void
 gzfile_write(struct gzfile *gz, Bytef *str, rb_len_t len)
 {
+    /* The final deflate can be done while the footer is still being written. */
+    if (ZSTREAM_IS_CLOSING(&gz->z)) {
+	rb_raise(cInProgressError, "zlib stream is in progress");
+    }
+
     if (!(gz->z.flags & GZFILE_FLAG_HEADER_FINISHED)) {
 	gzfile_make_header(gz);
     }

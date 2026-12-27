@@ -2200,6 +2200,22 @@ if defined? Zlib
       assert_predicate(gz, :closed?)
     end
 
+    def test_write_while_closing
+      io = StringIO.new(+"")
+      gz = Zlib::GzipWriter.new(io)
+      gz.write("data")
+
+      # Hold close in the footer write, after the final deflate.
+      writer = proc { assert_raise(Zlib::InProgressError) { gz.write("more") } }
+      io.define_singleton_method(:write) do |data|
+        Thread.new(&writer).value
+        super(data)
+      end
+      gz.close
+      assert_raise(Zlib::GzipFile::Error) { gz.write("more") }
+      assert_equal("data", Zlib.gunzip(io.string))
+    end
+
     def test_invalid_new
       assert_raise(NoMethodError, "[ruby-dev:23228]") { Zlib::GzipWriter.new(nil).close }
       assert_raise(NoMethodError, "[ruby-dev:23344]") { Zlib::GzipWriter.new(true).close }
