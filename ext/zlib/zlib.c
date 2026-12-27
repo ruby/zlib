@@ -1829,15 +1829,15 @@ rb_deflate_s_allocate(VALUE klass)
  *
  * See the constants for further description.
  *
- * == Examples
+ * <b>Examples</b>
  *
- * === Basic
+ * Basic:
  *
  *   open "compressed.file", "w+" do |io|
  *     io << Zlib::Deflate.new.deflate(File.read("big.file"))
  *   end
  *
- * === Custom compression
+ * Custom compression:
  *
  *   open "compressed.file", "w+" do |compressed_io|
  *     deflate = Zlib::Deflate.new(Zlib::BEST_COMPRESSION,
@@ -2214,7 +2214,7 @@ rb_inflate_s_allocate(VALUE klass)
  *   This is for use with other formats that use the deflate compressed data
  *   format such as zip which provide their own check values.
  *
- * == Example
+ * Example:
  *
  *   open "compressed.file" do |compressed_io|
  *     zi = Zlib::Inflate.new(Zlib::MAX_WBITS + 32)
