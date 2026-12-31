@@ -1550,6 +1550,25 @@ if defined? Zlib
       assert_equal("foo", gz.read)
     end
 
+    def test_gets_while_gets_waits_on_io
+      src = StringIO.new(Zlib.gzip("foo\nbar\n"))
+      reader = nil
+      io = Object.new
+      io.define_singleton_method(:readpartial) do |len, buf = nil|
+        if reader
+          r, reader = reader, nil
+          r.gets
+        end
+        src.readpartial([len, 10].min, *buf)
+      end
+      gz = Zlib::GzipReader.new(io)
+      reader = gz
+      assert_raise(Zlib::InProgressError) { gz.gets }
+      assert_equal("foo\n", gz.gets)
+      assert_equal("bar\n", gz.gets)
+      assert_nil(gz.gets)
+    end
+
     def test_gets_separator_modified_by_io
       # a shared substring stays outside the object even with a GC that embeds
       # strings of any length (MMTk) and moves them to larger slots

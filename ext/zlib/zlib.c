@@ -2860,14 +2860,35 @@ gzfile_read_raw_rescue(VALUE arg, VALUE _)
 }
 
 static VALUE
+gzfile_read_raw_body(VALUE arg)
+{
+    struct read_raw_arg *ra = (struct read_raw_arg *)arg;
+
+    return rb_rescue2(gzfile_read_raw_partial, (VALUE)ra,
+                      gzfile_read_raw_rescue, (VALUE)ra,
+                      rb_eEOFError, rb_eNoMethodError, (VALUE)0);
+}
+
+static VALUE
+gzfile_read_raw_clear_in_progress(VALUE arg)
+{
+    struct gzfile *gz = (struct gzfile *)arg;
+
+    gz->z.flags &= ~ZSTREAM_IN_PROGRESS;
+    return Qnil;
+}
+
+static VALUE
 gzfile_read_raw(struct gzfile *gz, VALUE outbuf)
 {
     struct read_raw_arg ra =
 	read_raw_arg_init(gz->io, INT2FIX(GZFILE_READ_SIZE), outbuf);
 
-    return rb_rescue2(gzfile_read_raw_partial, (VALUE)&ra,
-                      gzfile_read_raw_rescue, (VALUE)&ra,
-                      rb_eEOFError, rb_eNoMethodError, (VALUE)0);
+    /* The reader is in progress while it waits on the IO, so another
+       thread cannot change the buffer while a read is in progress. */
+    gz->z.flags |= ZSTREAM_IN_PROGRESS;
+    return rb_ensure(gzfile_read_raw_body, (VALUE)&ra,
+                     gzfile_read_raw_clear_in_progress, (VALUE)gz);
 }
 
 static int
