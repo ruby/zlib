@@ -1550,6 +1550,25 @@ if defined? Zlib
       assert_equal("foo", gz.read)
     end
 
+    def test_gets_last_line_shorter_than_separator
+      # the rest of the data is shorter than the separator, but it must be
+      # tagged and converted like any other line
+      s = Zlib.gzip("a\n---\n\u00E9\n")
+      r = Zlib::GzipReader.new(StringIO.new(s), external_encoding: Encoding::UTF_8)
+      assert_equal("a\n---\n", r.gets("\n---\n"))
+      line = r.gets("\n---\n")
+      assert_equal("\u00E9\n", line)
+      assert_equal(Encoding::UTF_8, line.encoding)
+      assert_nil(r.gets("\n---\n"))
+      assert_equal(2, r.lineno)
+
+      r = Zlib::GzipReader.new(StringIO.new(s), external_encoding: Encoding::UTF_8, internal_encoding: Encoding::ISO_8859_1)
+      assert_equal(["a\n---\n", "\xE9\n"].map { |l| l.dup.force_encoding(Encoding::ISO_8859_1) }, r.readlines("\n---\n"))
+
+      r = Zlib::GzipReader.new(StringIO.new(Zlib.gzip("a\n\nb")), external_encoding: Encoding::UTF_8)
+      assert_equal([Encoding::UTF_8] * 2, r.each_line("").map(&:encoding))
+    end
+
     def test_gets_separator_modified_by_io
       # a shared substring stays outside the object even with a GC that embeds
       # strings of any length (MMTk) and moves them to larger slots
